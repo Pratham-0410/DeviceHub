@@ -1,0 +1,116 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  devices      Device[]
+}
+
+model Device {
+  id             String              @id @default(uuid())
+  name           String
+  manufacturer   String
+  model          String
+  deviceType     String              // "USB" or "WIRELESS"
+  os             String              // "Android", "macOS", etc.
+  osVersion      String
+  serialNumber   String?             @unique
+  ipAddress      String?
+  macAddress     String?
+  status         String              @default("OFFLINE") // "ONLINE" or "OFFLINE"
+  firstConnected DateTime            @default(now())
+  lastSeen       DateTime            @default(now())
+  
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metrics        DeviceMetrics[]
+  events         DeviceEvent[]
+  history        ConnectionHistory[]
+  pairings       Pairing[]
+  appUsage       AppUsage[]
+
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([userId])
+}
+
+model DeviceMetrics {
+  id                String   @id @default(uuid())
+  deviceId          String
+  device            Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  
+  // Power / Battery
+  batteryPercentage Int
+  batteryHealth     Int      // Health in percentage (e.g. 92)
+  isCharging        Boolean
+  temperature       Float    // Celsius
+  
+  // System Performance
+  cpuUsage          Float    // Percentage
+  ramUsage          Float    // MB used
+  ramTotal          Float    // MB total
+  storageUsage      Float    // GB used
+  storageTotal      Float    // GB total
+  
+  // Connection Metrics
+  networkStatus     String   // "Wi-Fi", "Mobile", "None"
+  signalStrength    Int?     // 0-4 range
+  
+  timestamp         DateTime @default(now())
+
+  @@index([deviceId, timestamp])
+}
+
+model Pairing {
+  id           String    @id @default(uuid())
+  deviceId     String?
+  device       Device?   @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  token        String    @unique
+  isUsed       Boolean   @default(false)
+  expiresAt    DateTime
+  createdAt    DateTime  @default(now())
+}
+
+model DeviceEvent {
+  id          String   @id @default(uuid())
+  deviceId    String
+  device      Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  type        String   // "CONNECTED", "DISCONNECTED", "METRIC_WARNING", "CRITICAL_ALERT"
+  title       String
+  description String
+  timestamp   DateTime @default(now())
+
+  @@index([deviceId, timestamp])
+}
+
+model ConnectionHistory {
+  id             String    @id @default(uuid())
+  deviceId       String
+  device         Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  connectedAt    DateTime  @default(now())
+  disconnectedAt DateTime?
+  duration       Int?      // Duration in seconds
+}
+
+model AppUsage {
+  id              String   @id @default(uuid())
+  deviceId        String
+  device          Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  appName         String
+  packageName     String
+  durationSeconds Int
+  timestamp       DateTime @default(now())
+
+  @@index([deviceId, timestamp])
+}
